@@ -48,7 +48,7 @@ const K_TABLE = [
   [4, 4, 5, 6, 6],
   [5, 5, 6, 7, 8],
   [6, 6, 7, 8, 9],
-  [7, 8, 8, 9, 10],
+  [8, 9, 9, 10, 11],
   [8, 9, 10, 11, 12],
   [10, 11, 13, 14, 16],
 ];
@@ -289,8 +289,8 @@ function assignRoles(n: number, edges: Edge[], T: Pt[], s: Spec, rnd: () => numb
     for (let tr = 0; tr < 80 && !done; tr++) {
       const v = pick();
       if (v < 0) return null;
-      const r = 0.16 + rnd() * 0.1;
-      const off = rnd() * 0.55 * r;
+      const r = 0.11 + rnd() * 0.08; // 円は小さめ・解は円の端寄り（大きな円は、でたらめでも解の近くに散ってしまい W5 より易しくなった。KH-3）
+      const off = rnd() * 0.8 * r;
       const th = rnd() * Math.PI * 2;
       const cx = T[v]!.x - off * Math.cos(th);
       const cy = T[v]!.y - off * Math.sin(th);
@@ -405,9 +405,13 @@ export interface BuiltLevel extends LevelDef {
 }
 
 /** 全 40 面。ワールド内で 点数・交差数（増える）・par（減らない）が単調になる候補のうち、par が k の 65% に最も近いものを選ぶ（同点なら交差が少ないもの）。 */
-export function buildAll(log = false): BuiltLevel[][] {
+export function buildAll(log = false, only: number[] = [0, 1, 2, 3, 4, 5, 6, 7]): BuiltLevel[][] {
   const worlds: BuiltLevel[][] = [];
   for (let w = 0; w < 8; w++) {
+    if (!only.includes(w)) {
+      worlds.push([]);
+      continue;
+    }
     const levels: BuiltLevel[] = [];
     let prevCross = 0;
     let prevPar = 0;

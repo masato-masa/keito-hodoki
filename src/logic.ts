@@ -1,6 +1,6 @@
 // けいとほどき: 面のデータ・点の動かし方（しばり）・ヒント・★。
 // 画面と生成器と audit が同じものを使う。乱数は持たない（決定的）。
-import { H, M, analyze, countCross, dist, type Edge, type Pt } from './geom.ts';
+import { H, M, analyze, countCross, dist, edgePairHit, type Edge, type Pt } from './geom.ts';
 import { mulberry32 } from './rng.ts';
 
 /** 点ごとのしばり。null = じゆうに動かせる点。 */
@@ -219,15 +219,15 @@ export interface Hint {
 
 /**
  * ヒント: 「この単位を、解の場所へ」の 1 手。
- * まだ解の場所にいない単位のうち、動かしたあとの交差が最も少なくなるものを選ぶ。
- * 解の場所へ着いた単位はヒントでは二度と動かさないので、ヒントを辿ると
- * 「解の場所にいない単位の数」が毎回 1 つ減り、必ず交差ゼロに着く（audit で全面を確かめる）。
+ * いまの配置から「解の場所へ移すだけ」で交差ゼロにする最少の組（minMoveSet）の中から、動かしたあとの交差が最も少なくなる単位を選ぶ。
+ * 組の残りは、1 つ動かすごとに ちょうど 1 つ減る（最少なので）。だから はじめの配置から辿ると、手数は par と同じになる。
+ * 探索が打ち切られたとき（ほぼ無い）は、組は上界になるだけで、毎手「解の場所にいない単位」が 1 つ減ることは変わらない。
  */
 export function hint(C: Compiled, pos: Pt[]): Hint | null {
+  const { set } = minMoveSet(C, pos, 3e5, 20);
   let best: Hint | null = null;
   let bestScore = Infinity;
-  for (let u = 0; u < C.units.length; u++) {
-    if (unitAtSol(C, pos, u)) continue;
+  for (const u of set) {
     const mem = C.units[u]!;
     const next = pos.slice();
     for (const v of mem) next[v] = C.sol[v]!;
@@ -245,54 +245,102 @@ export function applyHint(pos: Pt[], h: Hint): void {
 }
 
 /**
- * 解の配置へ 1 単位ずつ移す手数の上界と、その単位の組（証拠）。
- * 動いていない単位は省く。16 単位以下は全部の組み合わせで最少を出す（exact）。それより多いときは、
- * 「動かさなくても交差ゼロ」になる単位を貪欲に外す（順番を 300 通り試す）。
- * 乱数は固定の種なので、同じ面からは必ず同じ値が出る。
+ * 「いまの配置から、動かす単位を解の場所へ移すだけ」で交差ゼロにする、最少の単位の組（枝刈りつき全探索）。
+ * 交差の判定は毛糸 2 本ごとに決まるので、「その 2 本の端点の単位をどちらへ置くか」が決まった時点で調べて枝を切る。
+ * 探索は「動かさない」を先に試し、見つかった最良より少ない組だけを探す。nodeCap を超えたら打ち切って、
+ * そのときまでの最良（初期値は貪欲に外した組）を返す（exact = false）。同じ入力から同じ答え（乱数は固定の種）。
  */
-export function parUpper(C: Compiled): { par: number; set: number[]; exact: boolean } {
+export function minMoveSet(C: Compiled, pos: Pt[], nodeCap = 4e6, greedyTries = 60): { set: number[]; exact: boolean } {
   const move: number[] = [];
-  for (let u = 0; u < C.units.length; u++) if (!unitAtSol(C, C.init, u)) move.push(u);
+  for (let u = 0; u < C.units.length; u++) if (!unitAtSol(C, pos, u)) move.push(u);
+  if (move.length === 0) return { set: [], exact: true };
+  const cur = pos.slice();
   const ok = (set: number[]): boolean => {
-    const p = C.init.slice();
+    const p = pos.slice();
     for (const u of set) for (const v of C.units[u]!) p[v] = C.sol[v]!;
     return countCross(C.edges, p) === 0;
   };
-  // 動かす単位が 16 以下なら、全部の組み合わせを調べて最少を出す（T へ移すだけの手の中での最少）
-  if (move.length <= 16) {
-    let bestMask = (1 << move.length) - 1;
-    let bestPc = move.length;
-    for (let mask = 0; mask < 1 << move.length; mask++) {
-      let pc = 0;
-      for (let b = 0; b < move.length; b++) if (mask & (1 << b)) pc++;
-      if (pc >= bestPc) continue;
-      const set: number[] = [];
-      for (let b = 0; b < move.length; b++) if (mask & (1 << b)) set.push(move[b]!);
-      if (ok(set)) {
-        bestPc = pc;
-        bestMask = mask;
-      }
-    }
-    const set: number[] = [];
-    for (let b = 0; b < move.length; b++) if (bestMask & (1 << b)) set.push(move[b]!);
-    return { par: set.length, set, exact: true };
-  }
+  // 初期の上界: 貪欲（動かさなくても交差ゼロになる単位を、順番を変えて外していく）
   const rnd = mulberry32(0xc0ffee);
-  let best = move;
-  for (let t = 0; t < 300; t++) {
+  let best = move.slice();
+  for (let t = 0; t < greedyTries; t++) {
     const order = move.slice();
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
       [order[i], order[j]] = [order[j]!, order[i]!];
     }
-    let cur = move.slice();
+    let c = move.slice();
     for (const u of order) {
-      const trial = cur.filter((x) => x !== u);
-      if (ok(trial)) cur = trial;
+      const trial = c.filter((x) => x !== u);
+      if (ok(trial)) c = trial;
     }
-    if (cur.length < best.length) best = cur;
+    if (c.length < best.length) best = c;
   }
-  return { par: best.length, set: best.slice().sort((x, y) => x - y), exact: false };
+  // 毛糸の組ごとに、関わる「動かす単位」を調べる
+  const rank = new Map<number, number>(); // 単位 → 順位（関わる組が多い順）
+  const touch = new Map<number, number>();
+  const E = C.edges.length;
+  const unitsOfPair = (i: number, j: number): number[] => {
+    const us: number[] = [];
+    for (const v of [C.edges[i]![0], C.edges[i]![1], C.edges[j]![0], C.edges[j]![1]]) {
+      const u = C.unitOf[v]!;
+      if (u >= 0 && move.includes(u) && !us.includes(u)) us.push(u);
+    }
+    return us;
+  };
+  const pairs: { i: number; j: number; us: number[] }[] = [];
+  for (let i = 0; i < E; i++)
+    for (let j = i + 1; j < E; j++) {
+      const us = unitsOfPair(i, j);
+      if (!us.length) continue;
+      pairs.push({ i, j, us });
+      for (const u of us) touch.set(u, (touch.get(u) ?? 0) + 1);
+    }
+  const ord = move.slice().sort((x, y) => (touch.get(y) ?? 0) - (touch.get(x) ?? 0) || x - y);
+  ord.forEach((u, k) => rank.set(u, k));
+  const byLast: [number, number][][] = ord.map(() => []);
+  for (const { i, j, us } of pairs) byLast[Math.max(...us.map((u) => rank.get(u)!))]!.push([i, j]);
+  let nodes = 0;
+  let capped = false;
+  const chosen: number[] = [];
+  const dfs = (d: number): void => {
+    if (capped) return;
+    if (++nodes > nodeCap) {
+      capped = true;
+      return;
+    }
+    if (d === ord.length) {
+      if (chosen.length < best.length) best = chosen.slice();
+      return;
+    }
+    const u = ord[d]!;
+    for (const mv of [false, true]) {
+      if (mv && chosen.length + 1 >= best.length) continue;
+      if (mv) for (const v of C.units[u]!) cur[v] = C.sol[v]!;
+      let fine = true;
+      for (const [i, j] of byLast[d]!) if (edgePairHit(cur, C.edges[i]!, C.edges[j]!)) {
+        fine = false;
+        break;
+      }
+      if (fine) {
+        if (mv) chosen.push(u);
+        dfs(d + 1);
+        if (mv) chosen.pop();
+      }
+      if (mv) for (const v of C.units[u]!) cur[v] = pos[v]!;
+    }
+  };
+  dfs(0);
+  return { set: best.slice().sort((x, y) => x - y), exact: !capped };
+}
+
+/**
+ * 解の配置へ 1 単位ずつ移す手数（はじめの配置から）と、その単位の組（証拠）。
+ * minMoveSet が最後まで探せたら最少（exact）。打ち切ったときだけ上界。
+ */
+export function parUpper(C: Compiled): { par: number; set: number[]; exact: boolean } {
+  const r = minMoveSet(C, C.init);
+  return { par: r.set.length, set: r.set, exact: r.exact };
 }
 
 /** 動かす単位が少ないときは、全部の組み合わせを調べて「解の場所へ移すだけ」での最少手数を出す（実測） */

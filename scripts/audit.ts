@@ -5,7 +5,8 @@
 //              くぎは はじめの場所 = T の場所（くぎを保ったまま交差ゼロが存在する）
 //  C はじめ    はじめの配置は しばりを守り、交差が 0 でなく、記録した cross0 と一致
 //  D しばり    ランダムにドラッグしても しばりは破れない。単位を T へ動かすと、全員が T に着く
-//  E par       証拠の単位の組を T へ動かすと交差ゼロ。T へ移すだけの全探索（14 単位以下）と比べる
+//  E par       証拠の単位の組を T へ動かすと交差ゼロ。枝刈り全探索で最少（全 40 面 exact）。独立の総当たり（14 単位以下）と一致
+//              ヒントを辿るとはじめから ちょうど par 手
 //  F ヒント    はじめの配置と、でたらめに乱した状態から、ヒントを辿ると必ず交差ゼロ。毎手「T にいない単位」が 1 つ減る
 //  G 単調      ワールド内で 点数・辺の数が減らず、交差数が増え、par が減らない
 //  H 新要素    ワールドの 1 面目に新しいしかけがあり、その単位が はじめに動かされている
@@ -104,7 +105,7 @@ for (const l of levels) {
   check(countCross(C.edges, wp) === 0, `${tag}: par の証拠で交差が残る`);
   const ex = parExact(C);
   if (ex !== null) check(ex === l.par, `${tag}: par ${l.par} ≠ 全探索 ${ex}`);
-  check(pw.exact === (ex !== null || pw.exact), `${tag}: exact の食い違い`);
+  check(pw.exact, `${tag}: par の探索が打ち切られた（上界のまま）`);
   // F ヒント（はじめ + でたらめな状態）
   const runHint = (start: Pt[], what: string): void => {
     const p = start.slice();
@@ -137,7 +138,11 @@ for (const l of levels) {
       }
     }
     stat.hintRuns++;
-    if (what === 'はじめ') stat.hintSteps += steps;
+    if (what === 'はじめ') {
+      stat.hintSteps += steps;
+      check(steps <= l.par, `${tag}: ヒントを辿った手数 ${steps} が par ${l.par} を超える`);
+      check(steps >= l.par, `${tag}: ヒントを辿った手数 ${steps} が par ${l.par} より少ない（par が最少でない）`);
+    }
   };
   runHint(C.init, 'はじめ');
   const hr = mulberry32(4242 + l.n);
@@ -216,6 +221,8 @@ function play(C: Compiled, mode: 'A' | 'B', seed: number): boolean {
   }
   return false;
 }
+const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
+const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
 const trialsA = quick ? 150 : 600;
 const trialsB = quick ? 60 : 200;
 const rate: { A: number[]; B: number[] }[] = [];
@@ -234,6 +241,16 @@ for (let w = 0; w < 8; w++) {
   rate.push({ A: ra, B: rb });
 }
 
+// ワールド順に A も B も下がる（試行の揺れぶん A は 1 点、B は 2 点まで許す）。KH-3: W5 → W6 の逆転を防ぐ
+for (let w = 1; w < 8; w++) {
+  const aw = avg(rate[w]!.A);
+  const ap = avg(rate[w - 1]!.A);
+  const bw = avg(rate[w]!.B);
+  const bp = avg(rate[w - 1]!.B);
+  check(aw <= ap + 0.01, `W${w + 1}: でたらめ A の平均 ${pct(aw)} が W${w} の ${pct(ap)} を超える`);
+  check(bw <= bp + 0.02, `W${w + 1}: でたらめ B の平均 ${pct(bw)} が W${w} の ${pct(bp)} を超える`);
+}
+
 // ---- J 再現 ----
 if (!quick) {
   const regen = toJson(buildAll());
@@ -244,8 +261,6 @@ if (!quick) {
 // ---- 出力 ----
 console.log('面   点  辺  単位 交差 par 全探索 ★3/★2');
 for (const r of rows) console.log(r.map((c, i) => c.padStart(i === 0 ? 3 : 4)).join(' '));
-const pct = (x: number): string => `${(x * 100).toFixed(1)}%`;
-const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / a.length;
 console.log(`\nでたらめドラッグの成功率（上限 = 単位数 × 2 手。A ${trialsA} 回 / B ${trialsB} 回ずつ）`);
 for (let w = 0; w < 8; w++) {
   const A = rate[w]!.A;

@@ -77,6 +77,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         </div>
         <div class="status-bar">
           <span class="stat"><span class="stat-label">てすう</span><span class="stat-num moves">0</span><span class="stat-label">/ めやす ${level.par}</span></span>
+          <span class="stat"><span class="stat-label">まじわり</span><span class="stat-num cross">0</span></span>
         </div>
       </header>
       <div class="board-wrap"><div class="board"><canvas role="img" aria-label="毛糸玉と毛糸の盤。玉をドラッグして、毛糸が まじわらないようにする"></canvas></div></div>
@@ -133,6 +134,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   // ---- 表示 ----
   const refresh = (): void => {
     q('.moves').textContent = String(moveCount());
+    q('.cross').textContent = String(an.count);
     undoBtn.disabled = (history.length === 0 && !stash) || cleared;
   };
   const baseMsg = (): string => (level.id.endsWith('-1') ? WORLD_CONF[wi]!.teach : '');
@@ -149,6 +151,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
   const reanalyze = (): void => {
     an = analyze(C.edges, pos, EPS, true);
+    q('.cross').textContent = String(an.count);
     dirty = true;
   };
 
@@ -256,45 +259,66 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     ctx.lineJoin = 'round';
     const win = cleared;
     const pulse = noMotion ? 0 : Math.sin(now / 150);
+    // 毛糸が密で、交差が多い面（8-5 など）: 細くして、色だけに頼らず 形（点線・交点の印）で読ませる
+    const dense = !win && an.count > 24;
+    // つかんでいる玉につながる毛糸は くっきり、ほかは うすく（どの毛糸を動かしているかが分かる）
+    const focus = started && gv >= 0 && !win ? gv : -1;
+    const onFocus = (i: number): boolean => focus >= 0 && (C.edges[i]![0] === focus || C.edges[i]![1] === focus);
     const build = (i: number): void => {
       const [a, b] = C.edges[i]!;
       ctx.beginPath();
       ctx.moveTo(X(pos[a]!), Y(pos[a]!));
       ctx.lineTo(X(pos[b]!), Y(pos[b]!));
     };
-    for (let i = 0; i < C.edges.length; i++) {
-      if (an.bad[i] && !win) continue;
-      build(i);
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 6.6;
-      ctx.stroke();
-      build(i);
-      ctx.strokeStyle = win ? YARN_DONE : YARN_OK;
-      ctx.lineWidth = 3.6;
-      ctx.stroke();
-    }
+    const paint = (i: number, bad: boolean, thick: number): void => {
+      ctx.globalAlpha = focus >= 0 && !onFocus(i) ? 0.38 : 1;
+      if (!bad) {
+        build(i);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 6.6 * thick;
+        ctx.stroke();
+        build(i);
+        ctx.strokeStyle = win ? YARN_DONE : YARN_OK;
+        ctx.lineWidth = 3.6 * thick;
+        ctx.stroke();
+      } else {
+        const w = dense ? 3.8 : 5.4 + pulse * 1.1;
+        build(i);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = (dense ? 6.4 : 9) * thick;
+        ctx.setLineDash([]);
+        ctx.stroke();
+        build(i);
+        ctx.strokeStyle = YARN_BAD;
+        ctx.lineWidth = w * thick;
+        ctx.setLineDash(dense ? [8, 5] : [11, 7]);
+        ctx.lineDashOffset = noMotion ? 0 : -now / 45;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineDashOffset = 0;
+      }
+      ctx.globalAlpha = 1;
+    };
+    // 順番: ふつう → 交差 → つかんでいる玉の毛糸（いちばん上）
+    for (let i = 0; i < C.edges.length; i++) if (!an.bad[i] && !onFocus(i)) paint(i, false, 1);
+    for (let i = 0; i < C.edges.length; i++) if (an.bad[i] && !onFocus(i) && !win) paint(i, true, 1);
+    for (let i = 0; i < C.edges.length; i++) if (onFocus(i)) paint(i, !!an.bad[i], 1.25);
     if (win) return;
-    for (let i = 0; i < C.edges.length; i++) {
-      if (!an.bad[i]) continue;
-      build(i);
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = 9;
-      ctx.setLineDash([]);
-      ctx.stroke();
-      build(i);
-      ctx.strokeStyle = YARN_BAD;
-      ctx.lineWidth = 5.4 + pulse * 1.1;
-      ctx.setLineDash([11, 7]);
-      ctx.lineDashOffset = noMotion ? 0 : -now / 45;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.lineDashOffset = 0;
-    }
-    // ×じるし（交わっている場所）。多すぎると読めないので、30 か所までに
-    if (an.marks.length <= 30)
+    // 交わっている場所の印。少ないうちは ×、多い面では 小さな丸（重なって潰れないように）
+    const many = an.marks.length > 30;
     for (const m of an.marks) {
       const cx = X(m);
       const cy = Y(m);
+      if (many) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#b8261d';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+        continue;
+      }
       const k = 6.5;
       ctx.lineWidth = 6;
       ctx.strokeStyle = '#fff';
@@ -319,7 +343,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     let r = R * (lift ? 1.22 : 1);
     if (bump && bump.v === v) {
       const e = (now - bump.t0) / 320;
-      if (e < 1) cx += Math.sin(e * Math.PI * 6) * 3 * (1 - e);
+      if (e < 1 && !noMotion) cx += Math.sin(e * Math.PI * 6) * 3 * (1 - e);
     }
     if (cleared && !noMotion) {
       const e = (now - winT0) / 1000 - v * 0.035;
@@ -547,18 +571,25 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const k = S / r.width;
     return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k };
   };
-  /** 指の近くの玉を選ぶ（半径 hitR 以内で いちばん近いもの。重なっていたら 近いほう） */
+  /**
+   * 指の近くの玉を選ぶ（半径 hitR 以内で いちばん近いもの）。
+   * くぎは動かせないので、動かせる玉が範囲内にいるときは そちらを優先する（くぎのそばの玉をつかみ損ねない）。
+   */
   const pick = (lp: Pt): number => {
     let best = -1;
     let bd = hitR;
+    let pin = -1;
+    let pd = hitR;
     for (let v = 0; v < n; v++) {
       const d = Math.hypot(pos[v]!.x * S - lp.x, pos[v]!.y * S - lp.y);
-      if (d < bd) {
+      if (roleOf(v) === 'pin') {
+        if (d < pd) (pd = d), (pin = v);
+      } else if (d < bd) {
         bd = d;
         best = v;
       }
     }
-    return best;
+    return best >= 0 ? best : pin;
   };
 
   const win = (): void => {
@@ -673,6 +704,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('lostpointercapture', endDrag);
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  // iOS Safari はピンチ（gesture*）と touch-action の扱いが別。盤の上のピンチ・ダブルタップ拡大を止める
+  const stopGesture = (ev: Event): void => ev.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) root.addEventListener(t, stopGesture);
 
   const doHint = (): void => {
     if (cleared) return;
@@ -791,6 +825,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     window.clearTimeout(noteTimer);
     window.clearTimeout(overlayTimer);
     root.removeEventListener('click', onClick);
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) root.removeEventListener(t, stopGesture);
     document.removeEventListener('keydown', onKey);
   };
 }

@@ -54,6 +54,41 @@ export interface Analysis {
   marks: Pt[];
 }
 
+/** 2 本の毛糸が交差（または触れている）なら、その場所。端点を共有する組は「重なって寝ている」ときだけ。 */
+export function edgePairHit(pos: Pt[], e1: Edge, e2: Edge, eps: number = EPS): Pt | null {
+  const [a1, a2] = e1;
+  const [b1, b2] = e2;
+  const pa1 = pos[a1]!;
+  const pa2 = pos[a2]!;
+  const pb1 = pos[b1]!;
+  const pb2 = pos[b2]!;
+  let hit: Pt | null = null;
+  if (a1 === b1 || a1 === b2 || a2 === b1 || a2 === b2) {
+    const s = a1 === b1 || a1 === b2 ? a1 : a2;
+    const x = a1 === s ? a2 : a1;
+    const y = b1 === s ? b2 : b1;
+    const ps = pos[s]!;
+    const c1 = segClosest(pos[x]!, ps, pos[y]!);
+    if (c1.d < eps) hit = c1.q;
+    else {
+      const c2 = segClosest(pos[y]!, ps, pos[x]!);
+      if (c2.d < eps) hit = c2.q;
+    }
+  } else {
+    hit = properCross(pa1, pa2, pb1, pb2);
+    if (!hit) {
+      const cs = [segClosest(pa1, pb1, pb2), segClosest(pa2, pb1, pb2), segClosest(pb1, pa1, pa2), segClosest(pb2, pa1, pa2)];
+      for (const c of cs) {
+        if (c.d < eps) {
+          hit = c.q;
+          break;
+        }
+      }
+    }
+  }
+  return hit;
+}
+
 /** 毛糸の交差を数える。EPS 以内に近づいた（触れた）ものも交差に入れる。 */
 export function analyze(edges: Edge[], pos: Pt[], eps: number = EPS, wantMarks = false): Analysis {
   const E = edges.length;
@@ -73,39 +108,9 @@ export function analyze(edges: Edge[], pos: Pt[], eps: number = EPS, wantMarks =
     maxy[i] = Math.max(a.y, b.y) + eps;
   }
   for (let i = 0; i < E; i++) {
-    const [a1, a2] = edges[i]!;
     for (let j = i + 1; j < E; j++) {
       if (maxx[i]! < minx[j]! || maxx[j]! < minx[i]! || maxy[i]! < miny[j]! || maxy[j]! < miny[i]!) continue;
-      const [b1, b2] = edges[j]!;
-      const pa1 = pos[a1]!;
-      const pa2 = pos[a2]!;
-      const pb1 = pos[b1]!;
-      const pb2 = pos[b2]!;
-      let hit: Pt | null = null;
-      if (a1 === b1 || a1 === b2 || a2 === b1 || a2 === b2) {
-        // 端点を 1 つ共有: 重なって寝ている（片方の先が、もう片方の毛糸の上にいる）ときだけ
-        const s = a1 === b1 || a1 === b2 ? a1 : a2;
-        const x = a1 === s ? a2 : a1;
-        const y = b1 === s ? b2 : b1;
-        const ps = pos[s]!;
-        const c1 = segClosest(pos[x]!, ps, pos[y]!);
-        if (c1.d < eps) hit = c1.q;
-        else {
-          const c2 = segClosest(pos[y]!, ps, pos[x]!);
-          if (c2.d < eps) hit = c2.q;
-        }
-      } else {
-        hit = properCross(pa1, pa2, pb1, pb2);
-        if (!hit) {
-          const cs = [segClosest(pa1, pb1, pb2), segClosest(pa2, pb1, pb2), segClosest(pb1, pa1, pa2), segClosest(pb2, pa1, pa2)];
-          for (const c of cs) {
-            if (c.d < eps) {
-              hit = c.q;
-              break;
-            }
-          }
-        }
-      }
+      const hit = edgePairHit(pos, edges[i]!, edges[j]!, eps);
       if (hit) {
         count++;
         bad[i] = true;
