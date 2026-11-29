@@ -1,0 +1,40 @@
+{
+  "name": "けいとほどき",
+  "short_name": "けいとほどき",
+  "start_url": "/keito-hodoki/",
+  "scope": "/keito-hodoki/",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#f6f5ef",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/keito-hodoki/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/keito-hodoki/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/keito-hodoki/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/keito-hodoki/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/keito-hodoki/",
+  "description": "からまった毛糸を、毛糸玉をドラッグしてほどく。くぎ・ふたご・レール・かがみ・ひも・わっかとしかけがふえる、猫と毛糸の全 40 面パズル。",
+  "lang": "ja",
+  "categories": [
+    "games",
+    "puzzle"
+  ]
+}
