@@ -68,7 +68,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     <div class="app game-screen">
       <header class="header">
         <div class="header-row">
-          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="もどる">${iconBack()}</button></div>
+          <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
           <h1 class="title">ステージ ${level.id}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
@@ -76,16 +76,16 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           </div>
         </div>
         <div class="status-bar">
-          <span class="stat"><span class="stat-label">てすう</span><span class="stat-num moves">0</span><span class="stat-label">/ めやす ${level.par}</span></span>
+          <span class="stat"><span class="stat-label">手数</span><span class="stat-num moves">0</span><span class="stat-label">/ 目安 ${level.par}</span></span>
           <span class="stat"><span class="stat-label">まじわり</span><span class="stat-num cross">0</span></span>
         </div>
       </header>
-      <div class="board-wrap"><div class="board"><canvas role="img" aria-label="毛糸玉と毛糸の盤。玉をドラッグして、毛糸が まじわらないようにする"></canvas></div></div>
+      <div class="board-wrap"><div class="board"><canvas role="img" aria-label="毛糸玉と毛糸の盤。玉をドラッグして、毛糸がまじわらないようにする"></canvas></div></div>
       <p class="msg" aria-live="polite"></p>
       <p class="sr-only" aria-live="polite"></p>
       <footer class="footer tools">
-        <button class="tool undo-btn" type="button" aria-label="ひとつもどす" disabled>${iconUndo()}</button>
-        <button class="tool retry-btn" type="button" aria-label="やりなおし">${iconReset()}</button>
+        <button class="tool undo-btn" type="button" aria-label="一つ戻す" disabled>${iconUndo()}</button>
+        <button class="tool retry-btn" type="button" aria-label="やり直し">${iconReset()}</button>
         <button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button>
       </footer>
       <div class="overlay game-message" hidden>
@@ -94,8 +94,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           <p class="message-stars"></p>
           <p class="message-sub"></p>
           <div class="message-buttons">
-            <button class="sheet-btn next-btn" type="button">つぎへ</button>
-            <button class="sheet-btn quiet again-btn" type="button">もういちど</button>
+            <button class="sheet-btn next-btn" type="button">次へ</button>
+            <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
             <button class="sheet-btn quiet select-btn" type="button">ステージへ</button>
           </div>
         </div>
@@ -617,7 +617,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       if (disposed) return;
       q('.message-stars').innerHTML = stars(s);
       const m = moveCount();
-      q('.message-sub').textContent = `${m} 手（めやす ${level.par} 手）`;
+      q('.message-sub').textContent = `${m} 手（目安 ${level.par} 手）`;
       q('.game-message').hidden = false;
     }, noMotion ? 250 : 1000);
   };
@@ -631,7 +631,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       bump = { v, t0: performance.now() };
       dirty = true;
       sfx.bump();
-      setMsg('くぎは うごかせないよ', true, 1800);
+      setMsg('くぎは動かせないよ', true, 1800);
       return;
     }
     gid = ev.pointerId;
@@ -715,9 +715,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (!h) return;
     hintState = { h, t0: performance.now() };
     dirty = true;
-    const names = h.moves.length > 1 ? 'この 玉たち' : 'この 玉';
-    setMsg(`ヒント: ${names}を 点線の 場所へ`, true, 3000);
-    srEl.textContent = `ヒント: ${names}を 点線の 場所へ ドラッグ`;
+    const names = h.moves.length > 1 ? 'この玉たち' : 'この玉';
+    setMsg(`ヒント: ${names}を点線の場所へ`, true, 3000);
+    srEl.textContent = `ヒント: ${names}を点線の場所へドラッグ`;
   };
   const doUndo = (): void => {
     if (cleared || started) return;
