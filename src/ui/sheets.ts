@@ -24,14 +24,8 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
 
 export function openHelpSheet(): void {
   openSheet(
-    `<h2 class="sheet-title">遊びかた</h2>
-     <ul class="help-list">
-       <li>毛糸玉を <b>ドラッグ</b> して うごかす。<b>赤い 点線の 毛糸</b>（×じるし）は ほかの 毛糸と まじわっている しるし。</li>
-       <li>どの毛糸も まじわらなくなったら ほどけた！ 手数が すくないほど ★が ふえる。</li>
-       <li>ワールドごとに しかけが ふえる: くぎ（うごかない）・ふたご（いっしょに うごく）・レール（線の上だけ）・かがみ（逆向きに うごく）・ひも（円の中だけ）・わっか（輪の上だけ）。</li>
-       <li>こまったら ヒント。「この玉を ここへ」と 行き先を 点線で 見せるよ。そのとおりに 動かせば かならず ほどける。</li>
-       <li>まちがえたら 「ひとつもどす」「やりなおし」。</li>
-     </ul>
+    `<h2 class="sheet-title">遊び方</h2>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>毛糸玉をドラッグして動かし、すべての毛糸が交差しないようにほどきます。</li></ul>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
