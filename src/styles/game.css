@@ -129,6 +129,13 @@
 .message-card {
   text-align: center;
 }
+.message-cat {
+  display: block;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto 2px;
+  filter: drop-shadow(0 4px 8px rgb(75 68 112 / 0.25));
+}
 .message-title {
   margin: 0 0 6px;
   font-size: 1.5rem;

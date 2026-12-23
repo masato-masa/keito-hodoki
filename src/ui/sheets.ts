@@ -1,5 +1,5 @@
 // 遊びかた・設定・開発者メニュー。素の DOM で、開くときに作って body に足し、閉じるときに外す。
-import { isOn, setOn } from './sfx.ts';
+import { isBgmOn, isOn, setBgmOn, setOn } from './sfx.ts';
 import type { Progress } from './storage.ts';
 
 function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) => void): void {
@@ -37,6 +37,10 @@ export function openSettingsSheet(): void {
        <span>効果音</span>
        <button class="switch mute-toggle" type="button" role="switch" aria-checked="${isOn()}" aria-label="効果音の入切"></button>
      </div>
+     <div class="sheet-row static">
+       <span>BGM</span>
+       <button class="switch bgm-toggle" type="button" role="switch" aria-checked="${isBgmOn()}" aria-label="BGM の入切"></button>
+     </div>
      <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
     (root) => {
       const t = root.querySelector<HTMLButtonElement>('.mute-toggle')!;
@@ -44,6 +48,12 @@ export function openSettingsSheet(): void {
         const next = !isOn();
         setOn(next);
         t.setAttribute('aria-checked', String(next));
+      });
+      const b = root.querySelector<HTMLButtonElement>('.bgm-toggle')!;
+      b.addEventListener('click', () => {
+        const next = !isBgmOn();
+        setBgmOn(next);
+        b.setAttribute('aria-checked', String(next));
       });
     },
   );

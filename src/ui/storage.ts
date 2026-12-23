@@ -114,4 +114,10 @@ export const settings = {
   setSfx(v: boolean): void {
     kv.set('keito:sfx', v ? '1' : '0');
   },
+  bgm(): boolean {
+    return kv.get('keito:bgm') !== '0';
+  },
+  setBgm(v: boolean): void {
+    kv.set('keito:bgm', v ? '1' : '0');
+  },
 };

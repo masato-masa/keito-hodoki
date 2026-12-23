@@ -6,6 +6,8 @@ import { Progress } from './ui/storage.ts';
 import { renderGame } from './ui/screens/game.ts';
 import { renderHome } from './ui/screens/home.ts';
 import { renderSelect } from './ui/screens/select.ts';
+import { warmUp } from './ui/sfx.ts';
+import { preloadArt } from './ui/art.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const store = new Progress();
@@ -23,3 +25,5 @@ router.onChange((route) => {
   else cleanup = renderGame(app, route.levelId, deps);
 });
 router.start();
+document.addEventListener('pointerdown', () => warmUp(), { once: true, capture: true });
+preloadArt();

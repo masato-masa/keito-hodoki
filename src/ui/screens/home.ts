@@ -1,11 +1,10 @@
 import { analyze } from '../../geom.ts';
-import { catSvg } from '../art.ts';
 import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
 import type { Deps } from '../types.ts';
-import { BALL, YARN_BAD, YARN_OK, yarnSvg } from '../art.ts';
+import { CAT_URL, YARN_BAD, YARN_OK, yarnUrl } from '../art.ts';
 
-// ホームの絵: からまった毛糸が、ふわっとほどけて、また からまる（コード製の SVG。reduced-motion では ほどけた形で止める）
+// ホームの絵: からまった毛糸が、ふわっとほどけて、また からまる（玉とねこは ChatGPT の絵。reduced-motion では ほどけた形で止める）
 const EDGES: [number, number][] = [[0, 1], [1, 3], [3, 4], [4, 2], [2, 0], [5, 0], [5, 1], [5, 2], [5, 3], [5, 4]];
 const SOLVED = [[50, 17], [19, 41], [81, 41], [31, 80], [69, 80], [50, 52]];
 const TANGLED = [[50, 52], [78, 78], [24, 78], [76, 24], [24, 24], [50, 17]];
@@ -13,14 +12,11 @@ const COLORS = ['free', 'twin', 'mirror', 'rail', 'ring', 'leash'];
 
 const heroHtml = (): string => {
   const lines = EDGES.map(() => '<line stroke-linecap="round" stroke-width="3.2"/>').join('');
-  const balls = SOLVED.map((_, i) => {
-    const b = BALL[COLORS[i]!]!;
-    return `<g class="hb" data-i="${i}"><svg x="-9" y="-9" width="18" height="18" viewBox="0 0 100 100">${yarnSvg(b.fill, b.ink, `h${i}`)}</svg></g>`;
-  }).join('');
+  const balls = SOLVED.map((_, i) => `<g class="hb" data-i="${i}"><image href="${yarnUrl(COLORS[i]!)}" x="-13" y="-13" width="26" height="26"/></g>`).join('');
   return `<svg class="hero-svg" viewBox="0 0 100 100" role="img" aria-label="からまった毛糸がほどける絵">
     <rect x="2" y="2" width="96" height="96" rx="14" fill="#fbf6ea" stroke="#d9cdb4" stroke-width="1.6"/>
     ${lines}${balls}
-    <g transform="translate(-9 -15) scale(0.34)" class="hero-cat">${catSvg()}</g>
+    <image class="hero-cat" href="${CAT_URL}" x="-16" y="-20" width="46" height="46"/>
   </svg>`;
 };
 

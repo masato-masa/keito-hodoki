@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types scripts/audit.ts",
     "levels": "node --experimental-strip-types scripts/gen-levels.ts",
-    "icons": "node --experimental-strip-types scripts/build-icons.mjs",
+    "icons": "node scripts/build-icons.mjs",
+    "art": "node scripts/slice-art.mjs",
     "deploy": "node scripts/deploy-pages.mjs"
   },
   "devDependencies": {

@@ -1,7 +1,7 @@
 import { H, M, analyze, dist, EPS, type Analysis, type Pt } from '../../geom.ts';
 import { getLevel, nextLevelId, ALL_LEVELS } from '../../levels.ts';
 import { WORLD_CONF, compile, dragTo, hint as getHint, railRange, satisfies, starsOf, worldIndexOf, type Hint } from '../../logic.ts';
-import { BALL, YARN_BAD, YARN_DONE, YARN_OK } from '../art.ts';
+import { BALL, CAT_URL, STAKE_URL, YARN_BAD, YARN_DONE, YARN_OK, artImage, yarnUrl } from '../art.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
 import { sfx } from '../sfx.ts';
@@ -52,6 +52,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   let noteTimer = 0;
   let overlayTimer = 0;
   let dirty = true;
+  const redraw = (): void => {
+    dirty = true;
+  };
   let raf = 0;
 
   // ドラッグ中の状態
@@ -93,6 +96,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       </footer>
       <div class="overlay game-message" hidden>
         <div class="sheet message-card">
+          <img class="message-cat" src="${CAT_URL}" alt="" width="120" height="120" />
           <p class="message-title">ほどけた！</p>
           <p class="message-stars"></p>
           <p class="message-sub"></p>
@@ -215,13 +219,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         ctx.moveTo(r.cx * S, r.cy * S);
         ctx.lineTo(X(pos[v]!), Y(pos[v]!));
         ctx.stroke();
-        ctx.fillStyle = '#8a6a3a';
-        ctx.beginPath();
-        ctx.arc(r.cx * S, r.cy * S, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        const stake = artImage(STAKE_URL, redraw);
+        const sh = R * 1.5;
+        if (stake) ctx.drawImage(stake, r.cx * S - sh / 2, r.cy * S - sh * 0.82, sh, sh);
       }
     }
     // ふたご・かがみ: 組の玉を結ぶ細い点線（毛糸とは区別できる細さ・間隔）
@@ -357,69 +357,38 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     ctx.beginPath();
     ctx.ellipse(cx + 1, cy + r * (lift ? 1.0 : 0.82), r * 0.9, r * 0.38, 0, 0, Math.PI * 2);
     ctx.fill();
-    // 玉
-    const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r * 1.05);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.35, st.fill);
-    g.addColorStop(1, st.ink);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = role === 'pin' ? g : st.fill;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    if (role !== 'pin') {
-      ctx.strokeStyle = st.ink;
-      ctx.globalAlpha = 0.5;
-      ctx.lineWidth = Math.max(1.4, r * 0.18);
-      ctx.lineCap = 'round';
-      for (const k of [-0.5, 0, 0.5]) {
-        ctx.beginPath();
-        ctx.moveTo(cx - r, cy + k * r + r * 0.25);
-        ctx.quadraticCurveTo(cx, cy + k * r - r * 0.55, cx + r, cy + k * r + r * 0.3);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 0.4;
+    // 玉（ChatGPT の絵。玉の直径は 絵の 2/3）
+    const img = artImage(yarnUrl(role), redraw);
+    if (img) ctx.drawImage(img, cx - r * 1.5, cy - r * 1.5, r * 3, r * 3);
+    else {
       ctx.beginPath();
-      ctx.moveTo(cx - r * 0.3, cy - r);
-      ctx.quadraticCurveTo(cx + r * 0.25, cy, cx - r * 0.2, cy + r);
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = st.fill;
+      ctx.fill();
+      ctx.strokeStyle = st.ink;
+      ctx.lineWidth = Math.max(2, r * 0.2);
       ctx.stroke();
-      ctx.globalAlpha = 1;
-      const hg = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.45, 0, cx - r * 0.4, cy - r * 0.45, r * 0.8);
-      hg.addColorStop(0, 'rgba(255,255,255,0.7)');
-      hg.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = hg;
-      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = st.ink;
-    ctx.lineWidth = Math.max(2, r * 0.2);
-    ctx.stroke();
-    // しるし（色だけに頼らない）
-    ctx.strokeStyle = '#fff';
-    ctx.fillStyle = '#fff';
-    ctx.lineWidth = Math.max(1.8, r * 0.17);
+    // しるし（色だけに頼らない。くぎは 絵の画びょう）。白い線の下に 玉の濃い色で ふちを付ける
+    const lw = Math.max(1.8, r * 0.17);
+    const mark = (): void => {
+      ctx.strokeStyle = st.ink;
+      ctx.lineWidth = lw + Math.max(2, r * 0.12);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    };
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const k = r * 0.5;
-    if (role === 'pin') {
-      ctx.strokeStyle = '#4b5563';
-      ctx.lineWidth = Math.max(2, r * 0.2);
-      ctx.beginPath();
-      ctx.moveTo(cx - k, cy);
-      ctx.lineTo(cx + k, cy);
-      ctx.moveTo(cx, cy - k);
-      ctx.lineTo(cx, cy + k);
-      ctx.stroke();
-    } else if (role === 'twin') {
+    if (role === 'twin') {
       ctx.beginPath();
       ctx.moveTo(cx - k, cy - k * 0.45);
       ctx.lineTo(cx + k, cy - k * 0.45);
       ctx.moveTo(cx - k, cy + k * 0.45);
       ctx.lineTo(cx + k, cy + k * 0.45);
-      ctx.stroke();
+      mark();
     } else if (role === 'mirror') {
       ctx.beginPath();
       ctx.moveTo(cx, cy - k * 1.05);
@@ -427,7 +396,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       ctx.lineTo(cx, cy + k * 1.05);
       ctx.lineTo(cx - k * 0.95, cy);
       ctx.closePath();
-      ctx.stroke();
+      mark();
     } else if (role === 'rail') {
       const a = (C.roles[v] as { a: number }).a;
       const c = Math.cos(a);
@@ -444,11 +413,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         ctx.moveTo(tx, ty);
         ctx.lineTo(tx - sg * (c * 0.55 + s * 0.45) * k, ty - sg * (s * 0.55 - c * 0.45) * k);
       }
-      ctx.stroke();
+      mark();
     } else if (role === 'ring') {
       ctx.beginPath();
       ctx.arc(cx, cy, k * 0.9, -Math.PI * 0.2, Math.PI * 1.35);
-      ctx.stroke();
+      mark();
       const ax = cx + Math.cos(-Math.PI * 0.2) * k * 0.9;
       const ay = cy + Math.sin(-Math.PI * 0.2) * k * 0.9;
       ctx.beginPath();
@@ -456,7 +425,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       ctx.lineTo(ax - k * 0.55, ay - k * 0.1);
       ctx.moveTo(ax, ay);
       ctx.lineTo(ax - k * 0.05, ay + k * 0.55);
-      ctx.stroke();
+      mark();
     }
     if (gv === v && started) {
       ctx.beginPath();
@@ -671,12 +640,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       else sfx.worse();
       lastCount = an.count;
     }
-    if (an.count === 0) {
-      history.push(before);
-      refresh();
-      persist();
-      win();
-    }
+    // クリアの判定は 指を離して 置いたときだけ（動かしている途中で ほどけても クリアにしない。2026-12-23 ユーザー指定）
   };
   const endDrag = (ev: PointerEvent): void => {
     if (ev.pointerId !== gid) return;
@@ -696,9 +660,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     if (before.some((p, i) => dist(p, pos[i]!) > 1e-6)) {
       history.push(before);
       stash = null;
-      sfx.drop();
       refresh();
       persist();
+      if (an.count === 0) win();
+      else sfx.drop();
     }
   };
   canvas.addEventListener('pointerdown', onDown);
